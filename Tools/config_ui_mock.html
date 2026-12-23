@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>WS519 配置界面 UI 原型（320×240）</title>
+<style>
+  :root{
+    --bg:#101B26; --band:#16222F; --div:#29384A;
+    --temp:#FF8A4C; --rh:#4DC4F2; --bt:#4DA3FF;
+    --time:#EAF1F8; --gray:#7E93A8; --foot:#6B7C8C; --ok:#3ED598;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Microsoft YaHei",system-ui,sans-serif;}
+  body{background:#0B1219;color:var(--time);padding:28px;}
+  h1{font-size:18px;margin-bottom:6px;}
+  .sub{color:var(--gray);font-size:13px;margin-bottom:22px;}
+  .stage{display:flex;gap:36px;flex-wrap:wrap;}
+  .col{display:flex;flex-direction:column;align-items:center;gap:12px;}
+  .cap{font-size:13px;color:var(--gray);}
+  .phone{width:320px;height:240px;background:var(--bg);border:2px solid #33475C;border-radius:10px;
+         position:relative;overflow:hidden;zoom:2;transform-origin:top left;}
+  /* 顶栏 */
+  .topbar{position:absolute;left:0;top:0;width:320px;height:34px;background:var(--band);
+          display:flex;align-items:center;justify-content:space-between;padding:0 10px;}
+  .bt-status{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--gray);}
+  .bt-ico{width:16px;height:16px;border:1.5px solid var(--gray);border-radius:3px;position:relative;}
+  .batt{font-size:12px;color:var(--ok);}
+  /* 主界面中部 */
+  .mid{position:absolute;top:34px;left:0;width:320px;height:124px;display:flex;}
+  .half{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;}
+  .half+.half{border-left:1px solid var(--div);}
+  .big{font-size:30px;font-weight:700;letter-spacing:2px;}
+  .unit{font-size:13px;color:var(--gray);}
+  .date{position:absolute;top:158px;left:0;width:320px;height:58px;display:flex;align-items:center;justify-content:center;
+        font-size:18px;letter-spacing:2px;color:var(--time);}
+  .foot{position:absolute;bottom:0;left:0;width:320px;height:24px;background:var(--band);
+        display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--foot);}
+  /* 手势箭头 */
+  .gest{position:absolute;left:0;width:320px;display:flex;flex-direction:column;align-items:center;gap:2px;
+        font-size:11px;color:var(--rh);pointer-events:none;}
+  .gest.down{top:38px;}
+  .gest.up{bottom:28px;}
+  .arrow{font-size:18px;line-height:1;}
+
+  /* ===== 配置屏 ===== */
+  .cfg-title{position:absolute;top:0;left:0;width:320px;height:34px;background:var(--band);
+             display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600;}
+  .row{position:absolute;left:12px;width:296px;height:40px;background:var(--band);border-radius:8px;
+       display:flex;align-items:center;justify-content:space-between;padding:0 14px;}
+  .row .label{font-size:14px;}
+  .r1{top:38px;} .r2{top:84px;} .r3{top:130px;} .r4{top:172px;}
+  /* 开关 */
+  .sw{width:52px;height:28px;border-radius:14px;background:#3A4A5C;position:relative;cursor:pointer;transition:background .15s;}
+  .sw .knob{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#C7D2DC;transition:left .15s;}
+  .sw.on{background:var(--bt);}
+  .sw.on .knob{left:27px;background:#fff;}
+  /* 步进器 */
+  .stepper{display:flex;align-items:center;gap:10px;}
+  .btn{width:34px;height:34px;border-radius:7px;background:#243447;color:var(--time);border:1px solid #3A4A5C;
+       font-size:18px;line-height:1;cursor:pointer;}
+  .btn:active{background:#33475C;}
+  .val{min-width:64px;text-align:center;font-size:20px;font-weight:700;color:var(--time);}
+  .val small{font-size:11px;color:var(--gray);font-weight:400;}
+  .spec{margin-top:26px;max-width:760px;border:1px solid var(--div);border-radius:10px;padding:18px 22px;font-size:13px;line-height:1.9;}
+  .spec h2{font-size:15px;margin-bottom:8px;}
+  .spec table{border-collapse:collapse;width:100%;}
+  .spec th,.spec td{border:1px solid var(--div);padding:6px 10px;text-align:left;}
+  .spec th{color:var(--gray);font-weight:600;}
+  .tag{display:inline-block;background:#243447;border-radius:4px;padding:0 6px;font-size:11px;color:var(--rh);}
+</style>
+</head>
+<body>
+  <h1>WS519 功能配置界面 · UI 原型（实屏 320×240）</h1>
+  <div class="sub">仅设计稿，确认后再落固件代码。配色沿用现有 TFT 主题；下方原型可点按开关、步进器试手感。</div>
+
+  <div class="stage">
+    <!-- 主界面 -->
+    <div class="col">
+      <div class="phone">
+        <div class="topbar">
+          <div class="bt-status"><div class="bt-ico"></div><span>未连接</span></div>
+          <div class="batt">▮▮▮ 80%</div>
+        </div>
+        <div class="mid">
+          <div class="half"><div class="big" style="color:var(--temp)">21.6</div><div class="unit">°C</div></div>
+          <div class="half"><div class="big" style="color:var(--rh)">20.9</div><div class="unit">%RH</div></div>
+        </div>
+        <div class="date">2026-12-07 14:57 星期一</div>
+        <div class="foot">WS519LB　REC:0</div>
+        <div class="gest down"><span>顶部向下滑动</span><div class="arrow">↓</div></div>
+      </div>
+      <div class="cap">① 正常温湿度界面（现状）</div>
+    </div>
+
+    <!-- 配置界面 -->
+    <div class="col">
+      <div class="phone">
+        <div class="cfg-title">功能配置</div>
+
+        <div class="row r1">
+          <div class="label">蓝牙</div>
+          <div class="sw" id="swBt" onclick="toggleBt()"><div class="knob"></div></div>
+        </div>
+
+        <div class="row r2">
+          <div class="label">屏幕</div>
+          <div class="sw on" id="swScr" onclick="toggleScr()"><div class="knob"></div></div>
+        </div>
+
+        <div class="row r3">
+          <div class="label">地址</div>
+          <div class="stepper">
+            <button class="btn" data-addr="-1">−</button>
+            <div class="val" id="addrVal">03</div>
+            <button class="btn" data-addr="1">＋</button>
+          </div>
+        </div>
+
+        <div class="row r4">
+          <div class="label">间隔</div>
+          <div class="stepper">
+            <button class="btn" data-int="-1">−</button>
+            <div class="val"><span id="intVal">5</span> 分</div>
+            <button class="btn" data-int="1">＋</button>
+          </div>
+        </div>
+
+        <div class="gest up"><div class="arrow">↑</div><span>底部向上滑动返回</span></div>
+      </div>
+      <div class="cap">② 功能配置界面（新增）</div>
+    </div>
+  </div>
+
+  <div class="spec">
+    <h2>布局与交互规格（待确认）</h2>
+    <table>
+      <tr><th>项目</th><th>设计</th></tr>
+      <tr><td>画布</td><td>320×240，深色主题；行卡片高 52px、左右边距 12px，触控目标 ≥34×34</td></tr>
+      <tr><td>蓝牙</td><td>滑动开关；<span class="tag">蓝=开</span> <span class="tag">灰=关</span>，开 → PA8 置高，关 → PA8 拉低</td></tr>
+      <tr><td>屏幕</td><td>滑动开关；开=亮屏，关=息屏（SLPIN 低功耗 + 关背光）；关屏后触摸任意位置唤醒</td></tr>
+      <tr><td>地址</td><td>步进器，范围 <b>1–254</b>，边界钳位；点按 ±1，长按连加/连减</td></tr>
+      <tr><td>间隔</td><td>步进器，范围 <b>0–60 分</b>；0 = 不自动记录；点按 ±1，长按连加/连减</td></tr>
+      <tr><td>进入配置</td><td>主界面 <b>顶部向下滑</b>：起手 y&lt;40，纵向位移 &gt;40px 且 |dy|&gt;|dx|</td></tr>
+      <tr><td>退出配置</td><td>配置界面 <b>底部向上滑</b>：起手 y&gt;200，纵向位移 &gt;40px 且 |dy|&gt;|dx|，返回温湿度主界面</td></tr>
+      <tr><td>数据保存</td><td>改动即时写入配置存储（掉电保存），无需额外保存动作；进入配置不中断测量/记录</td></tr>
+      <tr><td>息屏入口</td><td>主界面不再保留右下角长按息屏；亮/息屏统一在配置界面“屏幕”开关控制</td></tr>
+    </table>
+  </div>
+
+<script>
+  let btOn = false;
+  let scrOn = true;
+  let addr = 3, interval = 5;
+
+  function toggleBt(){ btOn=!btOn; document.getElementById('swBt').classList.toggle('on',btOn); }
+  function toggleScr(){ scrOn=!scrOn; document.getElementById('swScr').classList.toggle('on',scrOn); }
+
+  function render(){
+    document.getElementById('addrVal').textContent=String(addr).padStart(2,'0');
+    document.getElementById('intVal').textContent=interval;
+  }
+  function doAddr(d){ addr=Math.min(254,Math.max(1,addr+d)); render(); }
+  function doInt(d){ interval=Math.min(60,Math.max(0,interval+d)); render(); }
+
+  /* 长按连加/连减: 首响 500ms, 之后每 80ms 一档 */
+  function bindHold(btn, fn){
+    let delayT=null, repeatT=null;
+    const stop=()=>{ clearTimeout(delayT); clearInterval(repeatT); };
+    const start=(e)=>{ e.preventDefault(); fn();
+      delayT=setTimeout(()=>{ repeatT=setInterval(fn,80); },500); };
+    btn.addEventListener('mousedown',start);
+    btn.addEventListener('touchstart',start,{passive:false});
+    ['mouseup','mouseleave','touchend','touchcancel'].forEach(ev=>btn.addEventListener(ev,stop));
+  }
+  document.querySelectorAll('[data-addr]').forEach(b=>bindHold(b,()=>doAddr(+b.dataset.addr)));
+  document.querySelectorAll('[data-int]').forEach(b=>bindHold(b,()=>doInt(+b.dataset.int)));
+</script>
+</body>
+</html>

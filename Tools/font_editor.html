@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>TFT 字模编辑器</title>
+<style>
+  :root{--bg:#101B26;--band:#16222F;--grid:#2E3D4D;--fg:#FF8A4C;--txt:#EAF1F8;--mut:#7E93A8;}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font-family:"Microsoft YaHei",Consolas,monospace;padding:14px}
+  h2{font-size:16px;margin:0 0 10px}
+  .bar{display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+  select,button,input{background:var(--band);color:var(--txt);border:1px solid var(--grid);border-radius:6px;padding:6px 10px;font:inherit}
+  button{cursor:pointer}
+  button:hover{border-color:var(--fg)}
+  input[type=number]{width:64px}
+  input[type=text]{width:56px}
+  .wrap{display:flex;gap:16px;flex-wrap:wrap}
+  .panel{background:var(--band);border:1px solid var(--grid);border-radius:10px;padding:12px}
+  #grid{display:grid;gap:1px;background:var(--grid);border:1px solid var(--grid);border-radius:6px}
+  .cell{background:var(--bg);}
+  .cell.on{background:var(--fg)}
+  .cell:hover{outline:1px solid var(--mut)}
+  textarea{width:360px;height:150px;background:var(--bg);color:var(--txt);border:1px solid var(--grid);border-radius:6px;padding:8px;font:12px Consolas,monospace}
+  textarea.full{width:100%;height:220px}
+  .note{color:var(--mut);font-size:12px;line-height:1.6;margin-top:8px}
+  label{font-size:13px}
+  .padbtns{display:grid;grid-template-columns:repeat(3,38px);gap:4px}
+  .padbtns button{padding:6px 0;text-align:center}
+  .sec{margin-top:10px;border-top:1px solid var(--grid);padding-top:10px}
+</style>
+</head>
+<body>
+<h2>TFT 字模编辑器（离线，双击本文件即可使用）</h2>
+
+<div class="bar">
+  <label>字库：
+    <select id="mode" onchange="onMode()">
+      <option value="dig">16×24 数字</option>
+      <option value="ascii">5×7 ASCII</option>
+      <option value="custom">自定义位图</option>
+    </select>
+  </label>
+  <label id="cwLab" style="display:none">宽 <input type="number" id="cw" min="1" max="48" value="24" onchange="resizeCustom()"></label>
+  <label id="chLab" style="display:none">高 <input type="number" id="chh" min="1" max="48" value="36" onchange="resizeCustom()"></label>
+  <button id="resizeBtn" style="display:none" onclick="resizeCustom()">重设尺寸</button>
+  <select id="preset" onchange="applyPreset()">
+    <option value="">尺寸预设</option>
+    <option value="16,24">16×24 数字</option>
+    <option value="24,36">24×36 数字</option>
+    <option value="9,13">9×13 图标</option>
+  </select>
+  <label>字符：<select id="char" onchange="onChar()"></select></label>
+  <button onclick="step(-1)">◀ 上一个</button>
+  <button onclick="step(1)">下一个</button>
+  <button onclick="clearCur()">清空当前</button>
+  <button onclick="copySnippet()">复制当前 C 代码</button>
+  <button onclick="exportAll()">导出全部 C 代码</button>
+</div>
+
+<div class="wrap">
+  <div class="panel"><div id="grid"></div></div>
+  <div class="panel">
+    <div>当前字形 C 代码：</div>
+    <textarea id="snippet" readonly></textarea>
+    <div class="note" id="encNote"></div>
+
+    <div class="sec">
+      <div style="margin-bottom:8px">按字体自动生成</div>
+      <div class="bar" style="margin-bottom:6px">
+        <label>字体：
+          <select id="fontFam" onchange="onFontFam()">
+            <option value="arial">Arial</option>
+            <option value="arialbd">Arial Bold</option>
+            <option value="consolas">Consolas</option>
+            <option value="cour">Courier New</option>
+            <option value="yahei">微软雅黑</option>
+            <option value="simhei">黑体 SimHei</option>
+            <option value="times">Times New Roman</option>
+            <option value="custom">自定义文件…</option>
+          </select>
+        </label>
+        <label>字号：<input type="number" id="fontSize" min="4" max="32" value="20"></label>
+        <label><input type="checkbox" id="fontBold"> 加粗</label>
+        <label>字符：<input type="text" id="inChar" maxlength="1"></label>
+        <button onclick="renderFromFont()">生成</button>
+        <button onclick="batchAscii()" title="按当前字体生成 0x20~0x7E 全部 ASCII">批量生成 ASCII</button>
+        <button onclick="document.getElementById('imgFile').click()">载入图片</button>
+        <input type="file" id="imgFile" accept="image/bmp,image/jpeg,image/jpg,image/png,image/x-bmp" style="display:none" onchange="loadImageToGrid(event)">
+      </div>
+      <input type="file" id="fontFile" accept=".ttf,.otf,.woff,.woff2" style="display:none" onchange="loadFontFile(event)">
+      <div class="note" id="fontNote">选择系统字体，或选“自定义文件…”上传本机 TTF/OTF 字库。</div>
+    </div>
+
+    <div class="sec">
+      <div style="margin-bottom:8px">位置偏移（按 1 像素平移当前字形）</div>
+      <div class="padbtns">
+        <span></span><button onclick="shiftGlyph(0,-1)">↑</button><span></span>
+        <button onclick="shiftGlyph(-1,0)">←</button><button onclick="shiftGlyph(0,0)">·</button><button onclick="shiftGlyph(1,0)">→</button>
+        <span></span><button onclick="shiftGlyph(0,1)">↓</button><span></span>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div style="margin-bottom:8px">字形缩放 / 加粗</div>
+      <div class="bar" style="margin-bottom:6px">
+        <button onclick="scaleGlyph(1.15)">放大 ＋</button>
+        <button onclick="scaleGlyph(0.87)">缩小 －</button>
+        <button onclick="boldStroke()">加粗笔画</button>
+        <button onclick="thinStroke()">减细笔画</button>
+      </div>
+      <div class="bar">
+        <button onclick="zoomView(1)">预览放大</button>
+        <button onclick="zoomView(-1)">预览缩小</button>
+        <span class="note" id="zoomNote"></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="panel" style="margin-top:14px">
+  <div>全部字库（替换 st7789.c 中对应数组后 Keil 重新编译）：</div>
+  <textarea id="all" class="full" readonly></textarea>
+</div>
+
+<script>
+const DATA = {"digOrder": "0123456789.:-", "dig": {"0": [0, 960, 4080, 7800, 14392, 14364, 14364, 12316, 28684, 28686, 28686, 28686, 28686, 28686, 28684, 12316, 14364, 14364, 7224, 8184, 4064, 384, 0, 0], "1": [0, 96, 224, 480, 992, 4064, 7904, 7392, 224, 224, 224, 224, 224, 224, 224, 224, 224, 224, 224, 224, 224, 0, 0, 0], "2": [0, 960, 4080, 7800, 14364, 14364, 28684, 12, 28, 28, 56, 112, 224, 448, 1920, 3840, 7680, 15360, 14336, 32766, 32766, 0, 0, 0], "3": [0, 960, 4080, 7800, 14392, 14364, 12316, 28, 56, 240, 992, 1016, 60, 28, 14, 14, 28686, 14364, 14396, 8184, 4080, 896, 0, 0], "4": [0, 112, 112, 240, 496, 496, 880, 1904, 3696, 3184, 7280, 14448, 12400, 28784, 65532, 65534, 32764, 112, 112, 112, 112, 0, 0, 0], "5": [0, 4088, 8188, 8188, 7168, 7168, 6144, 14336, 15328, 16376, 15420, 14364, 14, 14, 14, 14, 28686, 14364, 14396, 8184, 4080, 896, 0, 0], "6": [0, 992, 4080, 7800, 7196, 14364, 12288, 12288, 29120, 30704, 32376, 30748, 30748, 28686, 28686, 28686, 14348, 14364, 7228, 8184, 4080, 384, 0, 0], "7": [0, 16380, 32766, 16380, 28, 56, 112, 112, 224, 448, 448, 448, 896, 896, 1792, 1792, 1792, 1792, 3584, 3584, 3584, 0, 0, 0], "8": [0, 960, 4080, 7800, 14392, 14364, 14364, 14364, 7224, 8184, 4080, 8184, 14364, 14364, 28686, 28686, 28686, 14364, 14364, 8184, 4080, 384, 0, 0], "9": [0, 960, 4080, 7800, 14360, 14364, 28684, 28684, 28686, 28686, 14366, 14398, 8190, 4078, 780, 12, 12316, 14364, 14392, 8176, 4064, 896, 0, 0], ".": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1536, 3840, 3840, 1536, 0, 0, 0, 0], ":": [0, 0, 0, 0, 0, 896, 896, 896, 0, 0, 0, 0, 0, 0, 0, 0, 896, 896, 896, 0, 0, 0, 0, 0], "-": [0, 0, 0, 0, 0, 0, 0, 0, 0, 4080, 4080, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}, "ascii": {"32": [0, 0, 0, 0, 0], "33": [0, 0, 0, 0, 0], "34": [0, 0, 0, 0, 0], "35": [0, 0, 0, 0, 0], "36": [0, 0, 0, 0, 0], "37": [99, 54, 8, 54, 99], "38": [0, 0, 0, 0, 0], "39": [0, 0, 0, 0, 0], "40": [0, 0, 0, 0, 0], "41": [0, 0, 0, 0, 0], "42": [0, 0, 0, 0, 0], "43": [0, 0, 0, 0, 0], "44": [0, 0, 0, 0, 0], "45": [8, 8, 8, 8, 8], "46": [0, 96, 96, 0, 0], "47": [0, 0, 0, 0, 0], "48": [62, 65, 65, 65, 62], "49": [0, 66, 127, 64, 0], "50": [66, 97, 81, 73, 70], "51": [34, 65, 73, 73, 54], "52": [24, 20, 18, 127, 16], "53": [79, 73, 73, 73, 49], "54": [62, 73, 73, 73, 48], "55": [1, 113, 9, 5, 3], "56": [54, 73, 73, 73, 54], "57": [6, 73, 73, 105, 30], "58": [0, 54, 54, 0, 0], "59": [0, 0, 0, 0, 0], "60": [0, 0, 0, 0, 0], "61": [0, 0, 0, 0, 0], "62": [0, 0, 0, 0, 0], "63": [0, 0, 0, 0, 0], "64": [0, 0, 0, 0, 0], "65": [126, 17, 17, 17, 126], "66": [127, 73, 73, 73, 54], "67": [62, 65, 65, 65, 34], "68": [0, 0, 0, 0, 0], "69": [127, 73, 73, 73, 65], "70": [0, 0, 0, 0, 0], "71": [0, 0, 0, 0, 0], "72": [127, 8, 8, 8, 127], "73": [0, 0, 0, 0, 0], "74": [0, 0, 0, 0, 0], "75": [0, 0, 0, 0, 0], "76": [127, 64, 64, 64, 64], "77": [0, 0, 0, 0, 0], "78": [0, 0, 0, 0, 0], "79": [0, 0, 0, 0, 0], "80": [127, 9, 9, 9, 6], "81": [0, 0, 0, 0, 0], "82": [127, 9, 25, 41, 70], "83": [70, 73, 73, 73, 49], "84": [1, 1, 127, 1, 1], "85": [0, 0, 0, 0, 0], "86": [0, 0, 0, 0, 0], "87": [63, 64, 56, 64, 63], "88": [0, 0, 0, 0, 0], "89": [0, 0, 0, 0, 0], "90": [0, 0, 0, 0, 0], "91": [0, 0, 0, 0, 0], "92": [0, 0, 0, 0, 0], "93": [0, 0, 0, 0, 0], "94": [0, 0, 0, 0, 0], "95": [0, 0, 0, 0, 0], "96": [0, 0, 0, 0, 0], "97": [0, 0, 0, 0, 0], "98": [0, 0, 0, 0, 0], "99": [0, 0, 0, 0, 0], "100": [0, 0, 0, 0, 0], "101": [0, 0, 0, 0, 0], "102": [0, 0, 0, 0, 0], "103": [0, 0, 0, 0, 0], "104": [0, 0, 0, 0, 0], "105": [0, 0, 0, 0, 0], "106": [0, 0, 0, 0, 0], "107": [0, 0, 0, 0, 0], "108": [0, 0, 0, 0, 0], "109": [0, 0, 0, 0, 0], "110": [0, 0, 0, 0, 0], "111": [0, 0, 0, 0, 0], "112": [0, 0, 0, 0, 0], "113": [0, 0, 0, 0, 0], "114": [0, 0, 0, 0, 0], "115": [0, 0, 0, 0, 0], "116": [0, 0, 0, 0, 0], "117": [0, 0, 0, 0, 0], "118": [0, 0, 0, 0, 0], "119": [0, 0, 0, 0, 0], "120": [0, 0, 0, 0, 0], "121": [0, 0, 0, 0, 0], "122": [0, 0, 0, 0, 0], "123": [0, 0, 0, 0, 0], "124": [0, 0, 0, 0, 0], "125": [0, 0, 0, 0, 0], "126": [0, 0, 0, 0, 0]}};
+const DIG_ORDER = DATA.digOrder;
+let DIG = JSON.parse(JSON.stringify(DATA.dig));
+let ASCII = JSON.parse(JSON.stringify(DATA.ascii));
+let mode = "dig", cur = "0";
+let painting = null;
+let customFamily = null;
+let cellSize = 20;
+let customCols = 9, customRows = 13;
+let customBM = [];   /* 自定义位图: customBM[r][c] = 0/1 */
+let customFont = {}; /* 自定义字库: 按字符暂存点阵, 键为 DIG_ORDER 中的字符 */
+
+function blankBM(rows, cols){ const b=[]; for(let r=0;r<rows;r++){b[r]=[];for(let c=0;c<cols;c++)b[r][c]=0;} return b; }
+if(customBM.length===0) customBM = blankBM(customRows, customCols);
+
+/* 把一张二维点阵转成行主序字节: 每行 ceil(cols/8) 字节, bit7 在最左 */
+function bmToBytes(bm, cols, rows){
+  const bpr=Math.ceil(cols/8); const bytes=[];
+  for(let r=0;r<rows;r++){
+    const row=new Array(bpr).fill(0);
+    for(let c=0;c<cols;c++){ if(bm[r]&&bm[r][c]) row[(c/8)|0] |= 1<<(7-(c%8)); }
+    bytes.push(...row);
+  }
+  return bytes;
+}
+function saveCurCustom(){
+  if(mode!=="custom") return;
+  customFont[cur]=customBM.map(r=>r.slice());
+}
+function loadCurCustom(){
+  const {cols,rows}=dims();
+  const src=customFont[cur]||blankBM(rows,cols);
+  customBM=blankBM(rows,cols);
+  for(let r=0;r<Math.min(rows,src.length);r++)for(let c=0;c<Math.min(cols,src[r].length);c++)customBM[r][c]=src[r][c];
+}
+
+const FONT_MAP = {
+  arial:   {family:"Arial", weight:"400"},
+  arialbd: {family:"Arial", weight:"700"},
+  consolas:{family:"Consolas", weight:"400"},
+  cour:    {family:"Courier New", weight:"400"},
+  yahei:   {family:"Microsoft YaHei", weight:"400"},
+  simhei:  {family:"SimHei", weight:"400"},
+  times:   {family:"Times New Roman", weight:"400"},
+  custom:  {family:"custom", weight:"400"}
+};
+
+function asciiChars(){const a=[];for(let c=0x20;c<=0x7E;c++)a.push(String.fromCharCode(c));return a;}
+
+function fillCharSel(){
+  const sel=document.getElementById("char"); sel.innerHTML="";
+  const list = mode==="dig" ? [...DIG_ORDER] : asciiChars();
+  list.forEach(ch=>{const o=document.createElement("option");o.value=ch;o.textContent=mode==="ascii"?`0x${ch.charCodeAt(0).toString(16).padStart(2,"0")} '${ch}'`:ch;sel.appendChild(o);});
+  if(!list.includes(cur)) cur=list[0];
+  sel.value=cur;
+}
+function onMode(){
+  mode = document.getElementById("mode").value;
+  const isCustom = mode==="custom";
+  document.getElementById("cwLab").style.display=isCustom?"":"none";
+  document.getElementById("chLab").style.display=isCustom?"":"none";
+  document.getElementById("resizeBtn").style.display=isCustom?"":"none";
+  fillCharSel();
+  document.getElementById("fontSize").value = mode==="dig" ? 20 : 7;
+  onChar();
+}
+function onChar(){
+  if(mode==="custom") saveCurCustom();
+  cur=document.getElementById("char").value;
+  document.getElementById("inChar").value=cur;
+  if(mode==="custom") loadCurCustom();
+  render();
+}
+function step(d){
+  const list=mode==="dig"?[...DIG_ORDER]:asciiChars();
+  let i=list.indexOf(cur); i=(i+d+list.length)%list.length;
+  if(mode==="custom") saveCurCustom();
+  cur=list[i];
+  document.getElementById("char").value=cur; document.getElementById("inChar").value=cur;
+  if(mode==="custom") loadCurCustom();
+  render();
+}
+function glyph(){ return mode==="dig"?DIG[cur]:ASCII[cur.charCodeAt(0)]; }
+function dims(){
+  if(mode==="dig") return {cols:16,rows:24};
+  if(mode==="ascii") return {cols:5,rows:7};
+  return {cols:customCols,rows:customRows};
+}
+
+function getBit(c,r){
+  const g=glyph();
+  if(mode==="dig") return (g[r] & (1<<(15-c)))!==0;
+  if(mode==="ascii") return (g[c] & (1<<r))!==0;
+  return !!(customBM[r] && customBM[r][c]);
+}
+function setBit(c,r,on){
+  const g=glyph();
+  if(mode==="dig"){ on?g[r]|=(1<<(15-c)):g[r]&=~(1<<(15-c)); }
+  else if(mode==="ascii"){ on?g[c]|=(1<<r):g[c]&=~(1<<r); }
+  else { if(!customBM[r]) customBM[r]=[]; on?customBM[r][c]=1:customBM[r][c]=0; }
+}
+
+function clearBitmap(){
+  const {cols,rows}=dims();
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++)setBit(c,r,0);
+}
+
+function resizeCustom(){
+  const w=parseInt(document.getElementById("cw").value,10);
+  const h=parseInt(document.getElementById("chh").value,10);
+  if(!(w>=1&&w<=48)||!(h>=1&&h<=48)) return;
+  const old=customBM, oc=customCols, or=customRows;
+  customCols=w; customRows=h;
+  customBM=blankBM(h,w);
+  for(let r=0;r<Math.min(or,h);r++)for(let c=0;c<Math.min(oc,w);c++)customBM[r][c]=old[r][c];
+  render(); saveCurCustom();
+}
+function applyPreset(){
+  const v=document.getElementById("preset").value;
+  if(!v) return;
+  const [w,h]=v.split(",").map(Number);
+  document.getElementById("cw").value=w;
+  document.getElementById("chh").value=h;
+  if(mode!=="custom"){ mode="custom"; document.getElementById("mode").value="custom"; onMode(); }
+  resizeCustom();
+}
+
+function render(){
+  const {cols,rows}=dims();
+  const grid=document.getElementById("grid");
+  grid.style.gridTemplateColumns=`repeat(${cols},${cellSize}px)`;
+  grid.innerHTML="";
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+    const d=document.createElement("div");
+    d.className="cell"+(getBit(c,r)?" on":"");
+    d.style.width=cellSize+"px"; d.style.height=cellSize+"px";
+    d.dataset.c=c; d.dataset.r=r;
+    d.addEventListener("mousedown",e=>{e.preventDefault();painting=getBit(c,r)?0:1;setBit(c,r,painting);render();});
+    d.addEventListener("mouseenter",()=>{if(painting!==null){setBit(c,r,painting);render();}});
+    grid.appendChild(d);
+  }
+  document.getElementById("encNote").textContent = mode==="dig"
+    ? "16×24：行主序，每行 uint16，bit15 在最左；顺序 0-9 . : -"
+    : mode==="ascii"
+      ? "5×7：列主序，每列 1 字节，bit0 在最上；顺序 ASCII 0x20~0x7E"
+      : `${customCols}×${customRows}：行主序，每行 ${Math.ceil(customCols/8)} 字节，bit7 在最左；可直接点阵手画`;
+  updateSnippet();
+}
+document.addEventListener("mouseup",()=>painting=null);
+
+function fmtRow(v,wide){ return "0x"+v.toString(16).toUpperCase().padStart(wide,"0"); }
+
+function snippet(){
+  const g=glyph();
+  if(mode==="dig") return `    { /* ${cur} */ ${g.map(v=>fmtRow(v,4)).join(",")} },`;
+  if(mode==="ascii"){
+    const code=cur.charCodeAt(0);
+    return `    { /* 0x${code.toString(16).toUpperCase()} '${cur}' */ ${g.map(v=>fmtRow(v,2)).join(",")} },`;
+  }
+  /* 自定义位图: 行主序, 每行 ceil(cols/8) 字节, bit7 在最左 */
+  const {cols,rows}=dims();
+  const bytes=bmToBytes(customBM,cols,rows);
+  return `/* ${cols}×${rows} 行主序 bit7 左 */ { ${bytes.map(v=>fmtRow(v,2)).join(",")} },`;
+}
+function updateSnippet(){ document.getElementById("snippet").value=snippet(); }
+function copySnippet(){ navigator.clipboard.writeText(snippet()); }
+
+function clearCur(){
+  if(mode==="custom"){ customBM=blankBM(customRows,customCols); render(); saveCurCustom(); return; }
+  const g=glyph(); for(let i=0;i<g.length;i++)g[i]=0; render();
+}
+
+/* ---------- 字体生成 ---------- */
+function onFontFam(){
+  if(document.getElementById("fontFam").value==="custom"){
+    document.getElementById("fontFile").click();
+  }
+}
+function loadFontFile(ev){
+  const f=ev.target.files[0]; if(!f)return;
+  const rd=new FileReader();
+  rd.onload=e=>{
+    const ff=new FontFace("custom", e.target.result);
+    ff.load().then(()=>{ document.fonts.add(ff); customFamily="custom";
+      document.getElementById("fontNote").textContent="已加载自定义字体："+f.name;
+    }).catch(()=>{ document.getElementById("fontNote").textContent="字体加载失败，换 TTF/OTF 试一下。"; });
+  };
+  rd.readAsDataURL(f);
+}
+
+function ensureEntry(ch){
+  if(mode==="ascii"){
+    const code=ch.charCodeAt(0);
+    if(!ASCII[code]) ASCII[code]=[0,0,0,0,0];
+  }else{
+    if(!DIG[ch]) DIG[ch]=new Array(24).fill(0);
+  }
+}
+
+function computeFont(){
+  const fm=FONT_MAP[document.getElementById("fontFam").value];
+  const fam = document.getElementById("fontFam").value==="custom" ? "custom" : fm.family;
+  const bold = document.getElementById("fontBold").checked;
+  let size=parseInt(document.getElementById("fontSize").value,10);
+  if(isNaN(size)) size=dims().rows;
+  return {fam, size, weight: bold ? "700" : fm.weight};
+}
+
+/* 按当前字体配置把字符栅格化并写入当前字形, 不刷新界面 */
+function rasterize(ch, cols, rows, cfg){
+  const SS=4;
+  const cv=document.createElement("canvas"); cv.width=cols*SS; cv.height=rows*SS;
+  const ctx=cv.getContext("2d",{willReadFrequently:true});
+
+  /* 按画布宽度自动收缩字号, 避免溢出 */
+  let size=cfg.size*SS;
+  ctx.font=`${cfg.weight} ${size}px "${cfg.fam}"`;
+  let mw=ctx.measureText(ch).width;
+  while(mw>cols*SS*0.92 && size>4){
+    size-=2; ctx.font=`${cfg.weight} ${size}px "${cfg.fam}"`; mw=ctx.measureText(ch).width;
+  }
+  ctx.clearRect(0,0,cv.width,cv.height);
+  ctx.fillStyle="#fff";
+  ctx.textAlign="center"; ctx.textBaseline="middle";
+  ctx.fillText(ch, cv.width/2, cv.height/2);
+  const img=ctx.getImageData(0,0,cv.width,cv.height).data;
+
+  clearBitmap();
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+    let lit=0,tot=0;
+    for(let sy=0;sy<SS;sy++)for(let sx=0;sx<SS;sx++){
+      const a=img[((r*SS+sy)*cv.width+(c*SS+sx))*4+3]; tot++; if(a>100)lit++;
+    }
+    if(lit*2>=tot) setBit(c,r,1);
+  }
+}
+
+/* 从外部图片(BMP/JPG/PNG)导入到当前点阵: 等比居中贴合, 深色像素取亮 */
+function loadImageToGrid(ev){
+  const f=ev.target.files[0]; if(!f) return;
+  const img=new Image();
+  img.onload=()=>{
+    const {cols,rows}=dims();
+    const SS=4;
+    const cv=document.createElement("canvas"); cv.width=cols*SS; cv.height=rows*SS;
+    const ctx=cv.getContext("2d",{willReadFrequently:true});
+    ctx.fillStyle="#fff"; ctx.fillRect(0,0,cv.width,cv.height);
+    const sc=Math.min(cv.width/img.width, cv.height/img.height);
+    const dw=img.width*sc, dh=img.height*sc;
+    ctx.drawImage(img,(cv.width-dw)/2,(cv.height-dh)/2,dw,dh);
+    const data=ctx.getImageData(0,0,cv.width,cv.height).data;
+    clearBitmap();
+    for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+      let dark=0,tot=0;
+      for(let sy=0;sy<SS;sy++)for(let sx=0;sx<SS;sx++){
+        const o=((r*SS+sy)*cv.width+(c*SS+sx))*4;
+        const lum=0.3*data[o]+0.59*data[o+1]+0.11*data[o+2]; tot++;
+        if(lum<128) dark++;
+      }
+      if(dark*2>=tot) setBit(c,r,1);
+    }
+    URL.revokeObjectURL(img.src);
+    render();
+    document.getElementById("fontNote").textContent="已从图片导入当前点阵（深色像素取亮）。";
+  };
+  img.src=URL.createObjectURL(f);
+  ev.target.value="";
+}
+
+function renderFromFont(){
+  const {cols,rows}=dims();
+  const ch=(document.getElementById("inChar").value||"")[0];
+  if(!ch){ document.getElementById("fontNote").textContent="请先输入要生成的字符。"; return; }
+  if(mode!=="custom"){ ensureEntry(ch); cur=ch; fillCharSel(); document.getElementById("char").value=cur; }
+  rasterize(ch, cols, rows, computeFont());
+  render();
+}
+
+/* 批量生成全部可打印 ASCII (0x20~0x7E), 写完后一次性刷新 */
+function batchAscii(){
+  if(mode!=="ascii"){ document.getElementById("fontNote").textContent="批量生成仅在 5×7 ASCII 字库下可用。"; return; }
+  const {cols,rows}=dims();
+  const cfg=computeFont();
+  for(let code=0x20;code<=0x7E;code++){
+    const ch=String.fromCharCode(code);
+    if(!ASCII[code]) ASCII[code]=[0,0,0,0,0];
+    cur=ch;
+    rasterize(ch, cols, rows, cfg);
+  }
+  fillCharSel(); document.getElementById("char").value=cur;
+  render(); exportAll();
+  document.getElementById("fontNote").textContent=`已按当前字体生成 ${0x7E-0x20+1} 个 ASCII 字符, 可逐个点选微调。`;
+}
+
+/* ---------- 位置偏移 ---------- */
+function shiftGlyph(dx,dy){
+  if(dx===0&&dy===0) return;
+  const {cols,rows}=dims();
+  const bm=[];
+  for(let r=0;r<rows;r++){bm[r]=[];for(let c=0;c<cols;c++)bm[r][c]=getBit(c,r);}
+  clearBitmap();
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+    if(bm[r][c]){const nc=c+dx,nr=r+dy; if(nc>=0&&nc<cols&&nr>=0&&nr<rows)setBit(nc,nr,1);}
+  }
+  render();
+}
+
+/* ---------- 字形缩放（以格子中心为基准，最近邻） ---------- */
+function scaleGlyph(f){
+  const {cols,rows}=dims();
+  const bm=[];
+  for(let r=0;r<rows;r++){bm[r]=[];for(let c=0;c<cols;c++)bm[r][c]=getBit(c,r);}
+  const cc=(cols-1)/2, cr=(rows-1)/2;
+  clearBitmap();
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+    if(bm[r][c]){
+      const nc=Math.round(cc+(c-cc)*f), nr=Math.round(cr+(r-cr)*f);
+      if(nc>=0&&nc<cols&&nr>=0&&nr<rows) setBit(nc,nr,1);
+    }
+  }
+  render();
+}
+
+/* ---------- 笔画加粗 / 减细（邻域腐蚀膨胀） ---------- */
+function boldStroke(){
+  const {cols,rows}=dims();
+  const bm=[];
+  for(let r=0;r<rows;r++){bm[r]=[];for(let c=0;c<cols;c++)bm[r][c]=getBit(c,r);}
+  clearBitmap();
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+    if(!bm[r][c]) continue;
+    for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){
+      const nr=r+dr,nc=c+dc;
+      if(nr>=0&&nr<rows&&nc>=0&&nc<cols) setBit(nr,nc,1);
+    }
+  }
+  render();
+}
+function thinStroke(){
+  const {cols,rows}=dims();
+  const bm=[];
+  for(let r=0;r<rows;r++){bm[r]=[];for(let c=0;c<cols;c++)bm[r][c]=getBit(c,r);}
+  clearBitmap();
+  const dirs=[[0,1],[0,-1],[1,0],[-1,0]];
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+    if(!bm[r][c]) continue;
+    let keep=false;
+    for(const [dr,dc] of dirs){
+      const nr=r+dr,nc=c+dc;
+      if(nr<0||nr>=rows||nc<0||nc>=cols||!bm[nr][nc]){keep=true;break;}
+    }
+    if(keep) setBit(r,c,1);
+  }
+  render();
+}
+
+/* ---------- 预览放大缩小（只改显示，不改点阵） ---------- */
+function zoomView(d){
+  cellSize=Math.min(40,Math.max(10,cellSize+(d>0?4:-4)));
+  document.getElementById("zoomNote").textContent=cellSize+"px";
+  render();
+}
+
+function exportAll(){
+  if(mode==="custom"){
+    saveCurCustom();
+    const {cols,rows}=dims(); const bpr=Math.ceil(cols/8);
+    let out=`/* ${cols}×${rows} 数字字库: 行主序, 每行 ${bpr} 字节, bit7 左; 顺序 0-9 . : - */\n`;
+    out+=`static const uint8_t bigFont[13][${rows*bpr}] =\n{\n`;
+    DIG_ORDER.forEach(ch=>{
+      const bm=customFont[ch]||blankBM(rows,cols);
+      const bytes=bmToBytes(bm,cols,rows);
+      out+=`    { /* ${ch} */ ${bytes.map(v=>fmtRow(v,2)).join(",")} },\n`;
+    });
+    out+="};";
+    document.getElementById("all").value=out;
+    return;
+  }
+  let out="";
+  out+="static const uint16_t dig1624[13][DIG_H] =\n{\n";
+  DIG_ORDER.forEach(ch=>{ out+=`    { /* ${ch} */ ${DIG[ch].map(v=>fmtRow(v,4)).join(",")} },\n`; });
+  out+="};\n\n";
+  out+="static const uint8_t font5x7[95][5] =\n{\n";
+  for(let code=0x20;code<=0x7E;code++){ const g=ASCII[code]; const ch=String.fromCharCode(code);
+    out+=`    { /* 0x${code.toString(16).toUpperCase()} '${ch}' */ ${g.map(v=>fmtRow(v,2)).join(",")} },\n`; }
+  out+="};";
+  document.getElementById("all").value=out;
+}
+
+document.getElementById("zoomNote").textContent=cellSize+"px";
+fillCharSel(); render(); exportAll();
+</script>
+</body>
+</html>

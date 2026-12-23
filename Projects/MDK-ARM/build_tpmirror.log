@@ -1,0 +1,14 @@
+*** Using Compiler 'V5.06 update 7 (build 960)', folder: 'C:\Keil_v5\ARM\ARMCC\Bin'
+Build target 'Template'
+compiling cst836u.c...
+compiling tft_ui.c...
+..\..\Drivers\BSP\TFT\tft_ui.c(376): warning:  #186-D: pointless comparison of unsigned integer with zero
+      if((x < BT_HIT_X0) || (x > BT_HIT_X1) ||
+..\..\Drivers\BSP\TFT\tft_ui.c(377): warning:  #186-D: pointless comparison of unsigned integer with zero
+         (y < BT_HIT_Y0) || (y > BT_HIT_Y1))
+..\..\Drivers\BSP\TFT\tft_ui.c: 2 warnings, 0 errors
+linking...
+Program Size: Code=37286 RO-data=1962 RW-data=616 ZI-data=18104  
+FromELF: creating hex file...
+"..\..\Output\WS519LV1.axf" - 0 Error(s), 2 Warning(s).
+Build Time Elapsed:  00:00:04

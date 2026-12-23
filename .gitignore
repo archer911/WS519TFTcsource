@@ -1,0 +1,33 @@
+# ===== Keil MDK 编译输出（74MB，可用 keilkill.bat 清理后重新编译生成）=====
+Output/
+*.o
+*.d
+*.crf
+*.axf
+*.elf
+*.hex
+*.bin
+*.map
+*.lst
+*.lnp
+*.dep
+*.iex
+*.sct
+*.htm
+*.bak
+build.log
+
+# ===== Keil 用户级设置（窗口布局、调试器/仿真器本机配置，不必共享）=====
+*.uvguix.*
+*.uvoptx
+*.uvproj.bak
+
+# ===== 设计源文件（体积大，建议网盘留存或改用 Git LFS）=====
+Tools/*.psd
+
+# ===== 系统/编辑器垃圾 =====
+*.swp
+*.tmp
+Thumbs.db
+desktop.ini
+.DS_Store
